@@ -47,7 +47,7 @@ export function Drawer({ open, onClose, side, title, children }: DrawerProps) {
           <button
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 max-sm:flex max-sm:h-11 max-sm:w-11 max-sm:items-center max-sm:justify-center max-sm:p-0"
           >
             <X className="h-4 w-4" />
           </button>

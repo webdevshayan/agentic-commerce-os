@@ -27,6 +27,8 @@ export default function ProductPage() {
   const [data, setData] = useState<ProductDetailDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [qty, setQty] = useState(1);
   const add = useCartStore((s) => s.add);
   const openCart = useCartStore((s) => s.open);
@@ -35,6 +37,7 @@ export default function ProductPage() {
     if (!slug) return;
     setLoading(true);
     setNotFound(false);
+    setFetchError(null);
     getJSON<ProductDetailDTO>(`/api/products/${slug}`)
       .then((d) => {
         setData(d);
@@ -43,12 +46,31 @@ export default function ProductPage() {
       .catch((err: Error) => {
         if (err.message.includes("404") || err.message.toLowerCase().includes("not found")) {
           setNotFound(true);
+        } else {
+          setFetchError(err.message);
         }
       })
       .finally(() => setLoading(false));
-  }, [slug]);
+  }, [slug, reloadTick]);
 
   if (loading) return <CenteredSpinner label="Loading product..." />;
+
+  if (fetchError) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
+        <EmptyState
+          icon={PackageX}
+          title="Could not load this product"
+          description={fetchError}
+          action={
+            <Button variant="outline" onClick={() => setReloadTick((t) => t + 1)}>
+              Retry
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   if (notFound || !data) {
     return (
@@ -71,7 +93,12 @@ export default function ProductPage() {
   const maxQty = Math.min(product.stock, 10);
 
   function addToCart() {
-    if (product.stock <= 0) return;
+    if (product.stock <= 0) {
+      toast.error(`${product.name} is out of stock`, {
+        description: "Nothing was added to your cart.",
+      });
+      return;
+    }
     add({
       productId: product.id,
       slug: product.slug,
@@ -90,7 +117,7 @@ export default function ProductPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 max-sm:min-h-11"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Back to catalog
