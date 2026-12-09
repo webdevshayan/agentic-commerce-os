@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { errorResponse } from "@/lib/api-helpers";
 import { AGENTS } from "@/lib/agents";
+import { requireAdmin } from "@/lib/admin-auth";
 import type {
   AdminAgentsData,
   AgentRunDTO,
@@ -13,7 +14,9 @@ import type {
 export const dynamic = "force-dynamic";
 
 /** GET /api/admin/agents - agent registry, run log, tasks, flags and inbox. */
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const [runs, tasks, flags, messages] = await Promise.all([
       db.agentRun.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),

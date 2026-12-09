@@ -2,11 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { errorResponse, badRequest } from "@/lib/api-helpers";
 import { AGENTS, isValidAgent, runAgent } from "@/lib/agents";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/agent/run - agent registry metadata. */
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   return NextResponse.json({ agents: AGENTS });
 }
 
@@ -16,6 +19,8 @@ export async function GET() {
  * JSON output. No external AI calls, no API keys.
  */
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = (await req.json().catch(() => ({}))) as { agent?: string; params?: unknown };
     const agent = body.agent?.trim() ?? "";

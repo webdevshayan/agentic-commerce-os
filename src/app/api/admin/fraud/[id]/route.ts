@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { badRequest, errorResponse, notFound } from "@/lib/api-helpers";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 /** PATCH /api/admin/fraud/[id] - mark a fraud flag as reviewed (or reopen it). */
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const body = (await req.json().catch(() => null)) as { status?: string } | null;

@@ -23,6 +23,23 @@ Open http://localhost:3000. The seed is deterministic and idempotent (wipes and 
 `prisma/dev.db`). Production-style check: `npm run build && npm start`. Try tracking
 `ORD-10001` or looking up orders for `ava.thompson@example.com` after seeding.
 
+## Admin access (required from day one)
+
+The internal dashboards and the agent dispatcher are token-gated, not open:
+
+1. Run the server with `ADMIN_TOKEN` set — e.g. `ADMIN_TOKEN=change-me npm run dev`.
+2. Open `/admin`, paste the token into the amber banner, press **Unlock** — it is stored
+   in your browser's localStorage and sent as `x-admin-token` on every admin call.
+   `Authorization: Bearer <token>` works too (API clients, curl).
+3. Without the variable set, every admin route answers **503** with the cure in the
+   message (the API fails loud, it never silently serves operational data); with it set,
+   missing or wrong tokens answer **401**. Storefront routes are unaffected.
+
+```bash
+# API example
+curl -H 'x-admin-token: change-me' http://localhost:3000/api/admin/overview
+```
+
 ## Stack
 
 - Next.js (App Router) + TypeScript + Tailwind CSS
