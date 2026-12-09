@@ -37,6 +37,7 @@ export default function CatalogPage() {
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const add = useCartStore((s) => s.add);
   const openCart = useCartStore((s) => s.open);
 
@@ -70,10 +71,15 @@ export default function CatalogPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [q, category, sort]);
+  }, [q, category, sort, reloadTick]);
 
   function addToCart(p: ProductDTO) {
-    if (p.stock <= 0) return;
+    if (p.stock <= 0) {
+      toast.error(`${p.name} is out of stock`, {
+        description: "Nothing was added to your cart.",
+      });
+      return;
+    }
     add({
       productId: p.id,
       slug: p.slug,
@@ -145,7 +151,7 @@ export default function CatalogPage() {
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scroll-slim" role="tablist" aria-label="Category filter">
         <button
           onClick={() => setCategory("")}
-          className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+          className={`inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors max-sm:min-h-11 max-sm:px-4 ${
             category === ""
               ? "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900"
               : "border border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -157,7 +163,7 @@ export default function CatalogPage() {
           <button
             key={c.slug}
             onClick={() => setCategory(c.slug)}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors max-sm:min-h-11 max-sm:px-4 ${
               category === c.slug
                 ? "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900"
                 : "border border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -175,6 +181,11 @@ export default function CatalogPage() {
           icon={PackageSearch}
           title="Could not load the catalog"
           description={error}
+          action={
+            <Button variant="outline" onClick={() => setReloadTick((t) => t + 1)}>
+              Retry
+            </Button>
+          }
         />
       ) : products.length === 0 ? (
         <EmptyState
