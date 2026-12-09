@@ -1,0 +1,81 @@
+# Agentic Commerce OS
+
+A fully AI-agentic e-commerce platform in a single Next.js app backed by a SQLite file.
+Public storefront with a **public stats dashboard**, internal operations dashboards, and
+a deterministic agent layer — **zero external services, zero API keys, zero sign-ins**
+(MVP: admin is unauthenticated and labeled as internal).
+
+Every agent decision is real math over real database rows: margin arithmetic over
+cost/price columns, 14-day rolling reorder points over order history, keyword routing
+over support messages, co-purchase counts over order items, and velocity rules over
+order timestamps. No mocked output anywhere.
+
+## Quick start
+
+```bash
+npm install
+npx prisma db push
+npm run db:seed
+npm run dev
+```
+
+Open http://localhost:3000. The seed is deterministic and idempotent (wipes and rebuilds
+`prisma/dev.db`). Production-style check: `npm run build && npm start`. Try tracking
+`ORD-10001` or looking up orders for `ava.thompson@example.com` after seeding.
+
+## Stack
+
+- Next.js (App Router) + TypeScript + Tailwind CSS
+- Prisma + SQLite (file DB, generated — never committed)
+- zustand (cart state), lucide-react (icons), sonner (toasts)
+
+## Surfaces
+
+| Route | Who | What |
+| --- | --- | --- |
+| `/` | public | catalog with search + category filter |
+| `/product/[slug]` | public | product detail, add to cart |
+| `/checkout` | public | cart -> order with code, stock decremented |
+| `/track/[code]` | public | order status timeline by code |
+| `/orders` | public | order lookup by email |
+| `/stats` | public | real aggregates: revenue, units, best sellers, 30-day volume |
+| `/admin` | internal | overview: revenue today/7d/30d, status mix, low stock, agent feed |
+| `/admin/products` | internal | product CRUD (cost, price, stock, lead time, active) |
+| `/admin/orders` | internal | stock-aware status transitions (placed -> paid -> shipped -> delivered; cancel returns stock) |
+| `/admin/customers` | internal | customers with order counts + lifetime value |
+| `/admin/agents` | internal | agent registry, trigger buttons, run log, restock tasks, fraud flags, support inbox |
+
+## API
+
+Public: `/api/products`, `/api/products/[slug]`, `/api/categories`, `/api/orders`
+(POST create, GET `[code]`), `/api/stats`.
+Internal: `/api/admin/overview`, `/api/admin/products[/id]`, `/api/admin/orders[/id]`
+(PATCH stock-aware transitions), `/api/admin/customers`, `/api/admin/agents`,
+`/api/admin/restock/[id]` (PATCH), `/api/admin/fraud/[id]` (PATCH).
+Agents: `POST /api/agent/run` `{ agent }`, plus `GET /api/admin/agents` for the full log.
+
+## Agents (deterministic)
+
+| Agent | Logic |
+| --- | --- |
+| `pricing-agent` | margin guardrails per product (cost vs price vs 14-day velocity) -> raise/lower suggestions |
+| `restock-agent` | 14-day average daily sales + lead time -> reorder point; below par -> restock tasks |
+| `support-triage` | keyword routing of support messages -> priority + queue |
+| `recommend-agent` | co-purchase counts over order items -> per-product recommendations |
+| `fraud-watch` | order velocity per email + shipping/billing mismatch -> fraud flags |
+
+Automation: order placement reserves stock; stock under reorder point auto-creates a
+restock task; every agent run is persisted in `AgentRun` (agent, input, output JSON,
+timestamp) and rendered in `/admin/agents`.
+
+## Data
+
+Seed: 16 products across 4 categories (real cost/price/stock), 25 customers, 300+ orders
+over 30 days with co-purchase patterns, 20 support messages, seeded fraud-pattern orders,
+restock tasks and agent runs.
+
+## Notes
+
+- `prisma/dev.db` is generated; never commit databases or `.env` files.
+- Admin is intentionally unauthenticated for the MVP and flagged with an internal-use
+  banner on every screen; production hardening is tracked in the roadmap.

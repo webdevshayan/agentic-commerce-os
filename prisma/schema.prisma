@@ -1,0 +1,124 @@
+// Agentic Commerce OS - data model
+// SQLite via Prisma. All money values are stored as integer cents.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  products  Product[]
+}
+
+model Product {
+  id           String        @id @default(cuid())
+  name         String
+  slug         String        @unique
+  description  String?
+  categoryId   String
+  category     Category      @relation(fields: [categoryId], references: [id])
+  priceCents   Int
+  costCents    Int
+  stock        Int           @default(0)
+  leadTimeDays Int           @default(7)
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  items        OrderItem[]
+  restockTasks RestockTask[]
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  orders    Order[]
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  code            String      @unique
+  customerId      String
+  customer        Customer    @relation(fields: [customerId], references: [id])
+  email           String
+  status          String      @default("PLACED")
+  shippingName    String
+  shippingAddress String
+  billingAddress  String?
+  totalCents      Int
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  items           OrderItem[]
+  events          OrderEvent[]
+  fraudFlags      FraudFlag[]
+}
+
+model OrderItem {
+  id             String   @id @default(cuid())
+  orderId        String
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id])
+  qty            Int
+  unitPriceCents Int
+}
+
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    String
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model SupportMessage {
+  id            String   @id @default(cuid())
+  customerEmail String
+  subject       String
+  body          String
+  priority      String   @default("unrouted")
+  queue         String   @default("unrouted")
+  createdAt     DateTime @default(now())
+}
+
+model AgentRun {
+  id        String   @id @default(cuid())
+  agent     String
+  input     String
+  output    String
+  createdAt DateTime @default(now())
+}
+
+model RestockTask {
+  id         String    @id @default(cuid())
+  productId  String
+  product    Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  qty        Int
+  status     String    @default("open")
+  reason     String
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+}
+
+model FraudFlag {
+  id         String    @id @default(cuid())
+  orderId    String?
+  order      Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  email      String
+  rule       String
+  detail     String
+  severity   String    @default("medium")
+  status     String    @default("open")
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+}
