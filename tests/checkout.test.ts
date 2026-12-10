@@ -167,7 +167,10 @@ test("checkout without an idempotency key works and stores no key row (pin)", as
 });
 
 test("invalid idempotency keys are rejected with 400", async () => {
-  for (const key of ["", "   ", "x".repeat(129), "bad\nkey"]) {
+  // Note: a value containing a raw newline cannot be sent at all - the HTTP
+  // layer (undici Headers) rejects it before a request exists. These are the
+  // malformed shapes that CAN reach the server.
+  for (const key of ["", "   ", "x".repeat(129), "key with spaces"]) {
     const res = await placeOrder([{ productId: catalog[0].id, qty: 1 }], {
       "Idempotency-Key": key,
     });
