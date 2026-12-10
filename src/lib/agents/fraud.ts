@@ -1,13 +1,13 @@
 import { db } from "../db";
-import { daysAgo, normalizeAddress } from "./shared";
+import { daysAgo, normalizeAddress, type DbLike } from "./shared";
 
 const VELOCITY_WINDOW_DAYS = 2;
 const VELOCITY_ORDER_THRESHOLD = 5;
 const VELOCITY_UNIT_THRESHOLD = 15;
 const VELOCITY_HIGH_UNIT_THRESHOLD = 25;
 
-async function hasOpenFlag(email: string, rule: string): Promise<boolean> {
-  const existing = await db.fraudFlag.findFirst({
+async function hasOpenFlag(email: string, rule: string, client: DbLike): Promise<boolean> {
+  const existing = await client.fraudFlag.findFirst({
     where: { email, rule, status: "open" },
   });
   return Boolean(existing);
@@ -19,10 +19,11 @@ export async function flagOrderForReview(
   email: string,
   rule: string,
   detail: string,
-  severity: "high" | "medium" | "low"
+  severity: "high" | "medium" | "low",
+  client: DbLike = db
 ): Promise<string | null> {
-  if (await hasOpenFlag(email, rule)) return null;
-  const flag = await db.fraudFlag.create({
+  if (await hasOpenFlag(email, rule, client)) return null;
+  const flag = await client.fraudFlag.create({
     data: { orderId, email, rule, detail, severity, status: "open" },
   });
   return flag.id;

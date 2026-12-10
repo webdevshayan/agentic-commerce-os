@@ -121,4 +121,30 @@ model FraudFlag {
   status     String    @default("open")
   createdAt  DateTime  @default(now())
   resolvedAt DateTime?
+  actions    FraudFlagAction[]
+}
+
+/// Immutable audit trail for admin actions on a fraud flag.
+/// One row per state-changing admin action (confirm / dismiss / reopen /
+/// legacy status change); written in the same transaction as the flag update.
+model FraudFlagAction {
+  id         String    @id @default(cuid())
+  flagId     String
+  flag       FraudFlag @relation(fields: [flagId], references: [id], onDelete: Cascade)
+  action     String
+  fromStatus String
+  toStatus   String
+  note       String?
+  createdAt  DateTime  @default(now())
+}
+
+/// Server-side idempotency guard for storefront checkout (POST /api/orders).
+/// Keyed by the client-supplied Idempotency-Key header; stores the exact 201
+/// response body so a duplicate submit replays the original result instead of
+/// creating a second order.
+model CheckoutIdempotency {
+  key          String   @id
+  responseJson String
+  orderCode    String
+  createdAt    DateTime @default(now())
 }

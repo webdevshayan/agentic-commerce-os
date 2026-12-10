@@ -1,5 +1,5 @@
 import { db } from "../db";
-import { daysAgo, normalizeAddress } from "./shared";
+import { daysAgo, normalizeAddress, type DbLike } from "./shared";
 import { ensureRestockTask } from "./restock";
 import { unitsByProductSince } from "./shared";
 import { flagOrderForReview } from "./fraud";
@@ -26,15 +26,20 @@ export async function syncRestockForProducts(productIds: string[]): Promise<numb
 /**
  * Automation hook: run right after a new order is placed. Checks order
  * velocity (24h window) and shipping/billing mismatch, then files deduped
- * FraudFlag rows. Returns the list of rules that fired.
+ * FraudFlag rows. Pass a transaction client so the flags commit atomically
+ * with the order; defaults to the shared client for legacy callers.
+ * Returns the list of rules that fired.
  */
-export async function checkOrderFraudSignals(orderId: string): Promise<string[]> {
-  const order = await db.order.findUnique({ where: { id: orderId } });
+export async function checkOrderFraudSignals(
+  orderId: string,
+  client: DbLike = db
+): Promise<string[]> {
+  const order = await client.order.findUnique({ where: { id: orderId } });
   if (!order) return [];
 
   const fired: string[] = [];
 
-  const recentOrders = await db.order.findMany({
+  const recentOrders = await client.order.findMany({
     where: { email: order.email, createdAt: { gte: daysAgo(1) } },
     include: { items: { select: { qty: true } } },
   });
@@ -49,7 +54,8 @@ export async function checkOrderFraudSignals(orderId: string): Promise<string[]>
       order.email,
       "order_velocity",
       `${recentOrders.length} order(s) / ${units} unit(s) from this email within 24h`,
-      units >= 20 ? "high" : "medium"
+      units >= 20 ? "high" : "medium",
+      client
     );
     if (created) fired.push("order_velocity");
   }
@@ -63,7 +69,8 @@ export async function checkOrderFraudSignals(orderId: string): Promise<string[]>
       order.email,
       "address_mismatch",
       `Shipping ("${order.shippingAddress}") and billing ("${order.billingAddress}") addresses differ`,
-      "medium"
+      "medium",
+      client
     );
     if (created) fired.push("address_mismatch");
   }
