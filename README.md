@@ -40,6 +40,39 @@ The internal dashboards and the agent dispatcher are token-gated, not open:
 curl -H 'x-admin-token: change-me' http://localhost:3000/api/admin/overview
 ```
 
+### API perimeter (middleware allowlist)
+
+A `src/middleware.ts` guard enforces the same token rule at the perimeter:
+the public storefront API surface is an explicit allowlist in
+`src/lib/api-allowlist.ts` (`GET` categories / products / product by slug /
+orders by email / order by code / stats, plus `POST` orders for checkout) and
+everything else under `/api/*` requires the admin token. The allowlist is
+method-scoped - another verb on a public path is not public. Routes keep
+their own `requireAdmin` checks, so the perimeter and the wall fail closed
+independently.
+
+### Agent dispatcher bounds
+
+`POST /api/agent/run` is layered to stay cheap and bounded:
+
+1. Burst limiter (fixed window, per process) - runs before the token check so
+   guessing and abuse are throttled together. Over the limit -> `429` with
+   `Retry-After`.
+2. Admin token (same gate as everywhere else).
+3. Durable hourly cap on `AgentRun` rows (DB-backed, holds across restarts) -
+   over the cap -> `429` until the window drains.
+
+| Env | Default | Meaning |
+| --- | --- | --- |
+| `AGENT_RUN_MAX_PER_WINDOW` | `10` | max dispatches per burst window |
+| `AGENT_RUN_WINDOW_MS` | `60000` | burst window length (ms) |
+| `AGENT_RUN_MAX_PER_HOUR` | `120` | max `AgentRun` rows per rolling hour |
+| `DATABASE_URL` | *(unset)* | optional Prisma datasource override; unset = the schema default `file:./dev.db` |
+
+Security regression tests live in `tests/*.test.mts` (node:test via tsx, zero
+new dependencies) and run against a throwaway SQLite file:
+`npx tsx --test tests/admin-auth.test.mts tests/api-allowlist.test.mts tests/agent-run-limit.test.mts`.
+
 ## Stack
 
 - Next.js (App Router) + TypeScript + Tailwind CSS
