@@ -2,11 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { badRequest, errorResponse, isUniqueViolation } from "@/lib/api-helpers";
 import { slugify, uniqueProductSlug as uniqueSlug } from "@/lib/slug";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/admin/products - full catalog including inactive products. */
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const products = await db.product.findMany({
       include: { category: true },
@@ -41,6 +44,8 @@ export async function GET() {
 
 /** POST /api/admin/products - create a product. */
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body = (await req.json().catch(() => null)) as {
       name?: string;
