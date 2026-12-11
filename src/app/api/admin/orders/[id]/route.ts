@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { badRequest, errorResponse, notFound } from "@/lib/api-helpers";
 import { canTransition, nextTransitions, TRANSITION_NOTES, type OrderStatus } from "@/lib/transitions";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -46,10 +47,10 @@ async function orderDetail(id: string) {
 }
 
 /** GET /api/admin/orders/[id] - full order detail for the internal dashboard. */
-export async function GET(
-  _req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(req: Request,
+  { params }: { params: Promise<{ id: string }> }) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     return NextResponse.json({ order: await orderDetail(id) });
@@ -63,10 +64,10 @@ export async function GET(
  * placed -> paid -> shipped -> delivered; placed/paid can be cancelled, which
  * returns the reserved stock to inventory. Invalid jumps are rejected.
  */
-export async function PATCH(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(req: Request,
+  { params }: { params: Promise<{ id: string }> }) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const body = (await req.json().catch(() => null)) as { status?: string } | null;
