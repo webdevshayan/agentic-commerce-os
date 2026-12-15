@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Package, ShieldAlert, Inbox } from "lucide-react";
+import { Bot, Package, ShieldAlert, Inbox, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { getJSON, postJSON, patchJSON } from "@/lib/client";
 import { formatDateTime, severityBadgeClass, statusBadgeClass, statusLabel } from "@/lib/format";
@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { CenteredSpinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { AiBrief, AiSettings } from "@/components/ai-assist";
 
 function runSummary(run: AgentRunDTO): string {
   try {
@@ -63,6 +64,7 @@ export default function AdminAgentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState<string | null>(null);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -130,6 +132,22 @@ export default function AdminAgentsPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+            Agent console
+          </h1>
+          <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
+            Deterministic agents over live store data, every run persisted.
+            AI briefs on top: bring your own OpenRouter key (free models only)
+            and the model narrates the real run output — never invented numbers.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setAiSettingsOpen(true)}>
+          <Settings2 className="h-4 w-4" aria-hidden="true" /> AI Settings
+        </Button>
+      </div>
+      <AiSettings open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
       <section aria-label="Agent registry">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {agents.map((a) => (
@@ -155,6 +173,7 @@ export default function AdminAgentsPage() {
               >
                 {running === a.key ? "Running..." : "Run now"}
               </Button>
+              <AiBrief agentId={a.key} />
             </Card>
           ))}
         </div>
