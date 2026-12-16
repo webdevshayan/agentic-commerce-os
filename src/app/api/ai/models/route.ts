@@ -1,16 +1,21 @@
 /**
  * GET /api/ai/models — the gateway's free chat-model catalog for the BYOK
- * model selector. Public gateway data, cached in-process; no key required to
- * list models (a key is only required to spend against them).
+ * model selector. Operator surface: admin-gated like every other non-
+ * allowlisted /api/* route (per-route wall over the middleware perimeter,
+ * issue #7 remediation). "No key required" refers to the BYOK LLM key - the
+ * admin token is still required to reach this route at all.
  */
 
 import { NextResponse } from "next/server";
 
+import { requireAdmin } from "@/lib/admin-auth";
 import { fetchFreeModels } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const models = await fetchFreeModels();
 
