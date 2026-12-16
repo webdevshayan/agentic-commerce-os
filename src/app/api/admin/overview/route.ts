@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { errorResponse } from "@/lib/api-helpers";
 import { reorderPointFor, startOfToday, unitsByProductSince } from "@/lib/agents/shared";
 import type { AdminOverviewDTO, OrderStatus } from "@/lib/types";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,9 @@ function revenueSince(since: Date) {
 }
 
 /** GET /api/admin/overview - internal KPIs, low-stock alerts and agent feed. */
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const now = new Date();
     const [today, week, month, allTime, byStatusRows, products, units, openTasks, openFlags, runs, recentOrders] =

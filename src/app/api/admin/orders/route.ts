@@ -2,11 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { errorResponse } from "@/lib/api-helpers";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/transitions";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/admin/orders?status=... - recent orders with transition info. */
 export async function GET(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const statusParam = new URL(req.url).searchParams.get("status")?.trim() ?? "";
     const where =
