@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { Drawer } from "./ui/drawer";
 import { buttonClasses } from "./ui/button";
+import { EmptyState } from "./ui/empty-state";
 import { ProductArt } from "./product-art";
 import { cartSubtotalCents, useCartStore } from "@/lib/cart-store";
 import { formatMoney } from "@/lib/format";
@@ -20,17 +21,17 @@ export function CartDrawer() {
   return (
     <Drawer open={isOpen} onClose={close} side="right" title="Your cart">
       {items.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
-            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">Your cart is empty</p>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Browse the store and add something you like.
-          </p>
-          <Link href="/" onClick={close} className={buttonClasses("primary", "md")}>
-            Continue shopping
-          </Link>
+        <div className="px-4 py-6">
+          <EmptyState
+            icon={ShoppingBag}
+            title="Your cart is empty"
+            description="Browse the store and add something you like."
+            action={
+              <Link href="/" onClick={close} className={buttonClasses("primary", "md")}>
+                Continue shopping
+              </Link>
+            }
+          />
         </div>
       ) : (
         <div className="flex h-full flex-col">
@@ -50,7 +51,7 @@ export function CartDrawer() {
                     <button
                       aria-label={`Remove ${item.name} from cart`}
                       onClick={() => remove(item.productId)}
-                      className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-rose-600 dark:hover:bg-zinc-800"
+                      className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-rose-600 dark:hover:bg-zinc-800 max-sm:flex max-sm:h-11 max-sm:w-11 max-sm:items-center max-sm:justify-center max-sm:p-0"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -63,7 +64,7 @@ export function CartDrawer() {
                       <button
                         aria-label="Decrease quantity"
                         onClick={() => setQty(item.productId, item.qty - 1)}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 max-sm:h-11 max-sm:w-11"
                       >
                         <Minus className="h-3 w-3" aria-hidden="true" />
                       </button>
@@ -74,7 +75,7 @@ export function CartDrawer() {
                         aria-label="Increase quantity"
                         disabled={item.qty >= item.stock}
                         onClick={() => setQty(item.productId, item.qty + 1)}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 max-sm:h-11 max-sm:w-11"
                       >
                         <Plus className="h-3 w-3" aria-hidden="true" />
                       </button>

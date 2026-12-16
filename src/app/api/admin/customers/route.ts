@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { errorResponse } from "@/lib/api-helpers";
 import type { CustomerRowDTO } from "@/lib/types";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/admin/customers - customers with order counts and lifetime value. */
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const customers = await db.customer.findMany({
       orderBy: { name: "asc" },

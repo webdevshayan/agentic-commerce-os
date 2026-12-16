@@ -2,14 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { badRequest, conflict, errorResponse, notFound } from "@/lib/api-helpers";
 import { slugify, uniqueProductSlug as uniqueSlug } from "@/lib/slug";
+import { requireAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 /** PATCH /api/admin/products/[id] - update product fields. */
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const body = (await req.json().catch(() => null)) as {
@@ -78,10 +79,10 @@ export async function PATCH(
 }
 
 /** DELETE /api/admin/products/[id] - hard delete unless the product has order history. */
-export async function DELETE(
-  _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const existing = await db.product.findUnique({ where: { id } });

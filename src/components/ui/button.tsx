@@ -24,10 +24,10 @@ export function buttonClasses(
     variant === "destructive" && "bg-rose-600 text-white hover:bg-rose-700",
     variant === "subtle" &&
       "bg-zinc-100 text-zinc-900 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700",
-    size === "sm" && "h-8 px-3 text-xs",
-    size === "md" && "h-10 px-4 text-sm",
+    size === "sm" && "h-8 px-3 text-xs max-sm:h-11 max-sm:px-4",
+    size === "md" && "h-10 px-4 text-sm max-sm:h-11",
     size === "lg" && "h-11 px-6 text-sm",
-    size === "icon" && "h-9 w-9 p-0",
+    size === "icon" && "h-9 w-9 p-0 max-sm:h-11 max-sm:w-11",
     className
   );
 }
