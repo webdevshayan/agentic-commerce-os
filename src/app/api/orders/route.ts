@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import {
   badRequest,
+  checkoutIdempotencyKey,
   conflict,
   errorResponse,
   isUniqueViolation,
@@ -79,12 +80,37 @@ export async function POST(req: NextRequest) {
 
     const rawItems = Array.isArray(body.items) ? body.items : [];
     const items = rawItems
-      .map((i) => ({ productId: String(i.productId ?? ""), qty: Math.floor(Number(i.qty ?? 0)) }))
-      .filter((i) => i.productId && Number.isFinite(i.qty))
-      .map((i) => ({ ...i, qty: Math.max(1, Math.min(i.qty, 99)) }));
+      .map((i) => ({ productId: String(i.productId ?? ""), qty: Number(i.qty) }))
+      .filter((i) => i.productId);
     if (items.length === 0) throw badRequest("The order must contain at least one item");
+    // Issue #2 edge case: never silently rewrite the customer's intent. A
+    // quantity of 0, a negative value, a fractional amount, or anything over
+    // the per-line limit is a malformed checkout and is rejected outright.
+    for (const item of items) {
+      if (!Number.isInteger(item.qty) || item.qty < 1 || item.qty > 99) {
+        throw badRequest(
+          `Each item qty must be an integer between 1 and 99 (got ${JSON.stringify(item.qty)})`
+        );
+      }
+    }
 
-    const order = await db.$transaction(async (tx) => {
+    // Issue #2 edge case: duplicate submits. A client may send an
+    // Idempotency-Key; the first checkout stores its exact 201 response and
+    // every retry with the same key replays that response instead of
+    // creating a second order.
+    const idempotencyKey = checkoutIdempotencyKey(req.headers.get("Idempotency-Key"));
+
+    const result = await db.$transaction(async (tx) => {
+      // Replay path: if the key already produced an order, return it.
+      if (idempotencyKey) {
+        const stored = await tx.checkoutIdempotency.findUnique({
+          where: { key: idempotencyKey },
+        });
+        if (stored) {
+          return { replayed: true, payload: JSON.parse(stored.responseJson) as Record<string, unknown>, productIds: [] as string[] };
+        }
+      }
+
       const ids = items.map((i) => i.productId);
       const products = await tx.product.findMany({
         where: { id: { in: ids }, active: true },
@@ -159,25 +185,56 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      return created;
-    });
-
-    // Automation hooks: velocity/mismatch fraud signals + restock tasks.
-    const fraudRules = await checkOrderFraudSignals(order.id);
-    await syncRestockForProducts(items.map((i) => i.productId));
-
-    return NextResponse.json(
-      {
+      // Fraud signals run inside the transaction (with the tx client) so a
+      // rollback also rolls back any flag it created, and so the response
+      // payload can be stored once and replayed verbatim.
+      const fraudRules = await checkOrderFraudSignals(created.id, tx);
+      const payload = {
         order: {
-          id: order.id,
-          code: order.code,
-          status: order.status,
-          totalCents: order.totalCents,
+          id: created.id,
+          code: created.code,
+          status: created.status,
+          totalCents: created.totalCents,
         },
         fraudFlagged: fraudRules.length > 0,
-      },
-      { status: 201 }
-    );
+      };
+
+      if (idempotencyKey) {
+        try {
+          await tx.checkoutIdempotency.create({
+            data: {
+              key: idempotencyKey,
+              responseJson: JSON.stringify(payload),
+              orderCode: created.code,
+            },
+          });
+        } catch (err) {
+          // A concurrent duplicate got the row first: replay its response.
+          if (!isUniqueViolation(err)) throw err;
+          const stored = await tx.checkoutIdempotency.findUniqueOrThrow({
+            where: { key: idempotencyKey },
+          });
+          return {
+            replayed: true,
+            payload: JSON.parse(stored.responseJson) as Record<string, unknown>,
+            productIds: [],
+          };
+        }
+      }
+
+      return { replayed: false, payload, productIds: items.map((i) => i.productId) };
+    });
+
+    // Automation hook (post-commit): restock tasks for touched products.
+    // Replays skip it - the original request already ran it.
+    if (!result.replayed && result.productIds.length > 0) {
+      await syncRestockForProducts(result.productIds);
+    }
+
+    return NextResponse.json(result.payload, {
+      status: 201,
+      headers: result.replayed ? { "Idempotency-Replayed": "true" } : undefined,
+    });
   } catch (err) {
     return errorResponse(err);
   }
