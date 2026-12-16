@@ -14,6 +14,7 @@
 
 import { NextResponse } from "next/server";
 
+import { requireAdmin } from "@/lib/admin-auth";
 import { AGENTS, isValidAgent, runAgent } from "@/lib/agents";
 import { AiError, assertFreeModel, resolveModel, runCompletion } from "@/lib/ai";
 
@@ -27,6 +28,12 @@ interface AssistBody {
 }
 
 export async function POST(request: Request) {
+  // Admin gate first (issue #7 remaining surface): this route runs internal
+  // agents against live operational data, so it is an operator surface - the
+  // per-route wall over the middleware perimeter, before any BYOK handling.
+  const denied = requireAdmin(request);
+  if (denied) return denied;
+
   const apiKey = request.headers.get("x-llm-api-key")?.trim() ?? "";
   if (apiKey === "") {
     return NextResponse.json({ error: "byok_key_required" }, { status: 401 });
