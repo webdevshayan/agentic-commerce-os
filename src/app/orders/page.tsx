@@ -19,8 +19,7 @@ export default function OrdersLookupPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function lookup(e: React.FormEvent) {
-    e.preventDefault();
+  async function runLookup() {
     if (loading) return;
     setLoading(true);
     setError(null);
@@ -35,6 +34,11 @@ export default function OrdersLookupPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function lookup(e: React.FormEvent) {
+    e.preventDefault();
+    await runLookup();
   }
 
   return (
@@ -73,7 +77,16 @@ export default function OrdersLookupPage() {
 
       {!loading && error ? (
         <div className="mt-6">
-          <EmptyState icon={MailSearch} title="Lookup failed" description={error} />
+          <EmptyState
+            icon={MailSearch}
+            title="Lookup failed"
+            description={error}
+            action={
+              <Button variant="outline" onClick={() => void runLookup()}>
+                Retry
+              </Button>
+            }
+          />
         </div>
       ) : null}
 
