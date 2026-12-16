@@ -5,6 +5,7 @@ import { BarChart3, Boxes, DollarSign, Package, Users } from "lucide-react";
 import { getJSON } from "@/lib/client";
 import { formatMoney, formatMoneyShort } from "@/lib/format";
 import type { StatsDTO } from "@/lib/types";
+import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/ui/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -16,13 +17,14 @@ export default function StatsPage() {
   const [stats, setStats] = useState<StatsDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     getJSON<StatsDTO>("/api/stats")
       .then(setStats)
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [reloadTick]);
 
   if (loading) return <CenteredSpinner label="Computing live aggregates..." />;
 
@@ -33,6 +35,11 @@ export default function StatsPage() {
           icon={BarChart3}
           title="Stats unavailable"
           description={error ?? "Please try again."}
+          action={
+            <Button variant="outline" onClick={() => setReloadTick((t) => t + 1)}>
+              Retry
+            </Button>
+          }
         />
       </div>
     );
@@ -94,15 +101,17 @@ export default function StatsPage() {
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Orders per day</CardTitle>
             <CardDescription>Last 30 days - hover a bar for details</CardDescription>
           </CardHeader>
           <CardContent>
-            <Sparkline points={sparkPoints} className="scroll-slim" />
-            <div className="mt-4 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
-              <table className="w-full text-xs">
+            <div className="overflow-x-auto scroll-slim">
+              <Sparkline points={sparkPoints} className="min-w-[280px]" />
+            </div>
+            <div className="mt-4 overflow-x-auto scroll-slim rounded-xl border border-zinc-200 dark:border-zinc-800">
+              <table className="w-full min-w-[420px] text-xs">
                 <thead>
                   <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
                     <th className="px-3 py-2 font-medium">Day</th>
@@ -124,7 +133,7 @@ export default function StatsPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Best sellers</CardTitle>
             <CardDescription>Top 8 products by units sold (all time)</CardDescription>
